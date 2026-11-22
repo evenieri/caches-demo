@@ -1,1 +1,9 @@
 bin/
+my_results/
+my_images/
+# campaign 3: solutions of the exercise, not published
+3_matmul_blocking/solution/
+3_matmul_blocking/solution_commands.md
+3_matmul_blocking/results_solution/
+3_matmul_blocking/results_images/
+3_matmul_blocking/compare.md
