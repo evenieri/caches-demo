@@ -8,10 +8,11 @@
  *   - a normal prefetcher cannot guess the next address
  * The time per step is the latency of the level holding the working set.
  *
- * Usage:   ./pointer_chase [-tune=grace|a64fx|sg2044|spr] [-line=B] [-min=KB] [-max=KB]
+ * Usage:   ./pointer_chase [-tune=grace|a64fx|sg2044|spr] [-line=B] [-min=KB] [-max=KB] [-steps=N]
  *          line = cache line size in bytes (64 on most CPUs, 256 on A64FX),
- *          sweep from -min to -max (default and -tune values: see machines.h)
- * Output:  one line per working set:  <size_KB> <mean_ns> <std_ns>
+ *          sweep from -min to -max with N working sets per doubling (default 1)
+ *          (default and -tune values: see machines.h)
+ * Output:  one line per working set:  <size_KB> <median_ns> <MAD_ns>
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,7 +21,7 @@
 #include "machines.h"
 
 #define STEPS    (2L * 1000 * 1000)   /* 2 million jumps per trial    */
-#define TRIALS   3                    /* mean and std over 3 trials   */
+#define TRIALS   10                   /* median over 10 trials */
 #define MIN_PASS 4096                 /* jumps on one cycle, at least */
 
 double now(void)
@@ -68,9 +69,22 @@ int main(int argc, char **argv)
 	long min_kb = option(argc, argv, "-min=")  ? atol(option(argc, argv, "-min="))  : m.min_kb;
 	long max_kb = option(argc, argv, "-max=")  ? atol(option(argc, argv, "-max="))  : m.max_kb;
 
-	printf("# size_KB latency_ns_mean latency_ns_std  (line %ld B)\n", line);
+	printf("# size_KB latency_ns_median latency_ns_mad  (line %ld B)\n", line);
 
-	for (long ws_kb = min_kb; ws_kb <= max_kb; ws_kb *= 2) {
+	/* -steps=N: N working sets per doubling, evenly spaced on a log scale
+	 * (default 1: 4, 8, 16, ... KB) */
+	int steps = option(argc, argv, "-steps=") ? atoi(option(argc, argv, "-steps=")) : 1;
+	if (steps < 1)
+		steps = 1;
+	long prev_kb = 0;
+	for (int i = 0; ; i++) {
+		long ws_kb = lround(min_kb * pow(2.0, (double)i / steps));
+		if (ws_kb > max_kb)
+			break;
+		if (ws_kb == prev_kb)            /* small sizes: rounding gives the same KB */
+			continue;
+		prev_kb = ws_kb;
+
 		long n = ws_kb * 1024 / line;                       /* number of lines */
 		char *buf = aligned_alloc(line, n * line);
 		void **p = (void **)buf;
@@ -112,14 +126,9 @@ int main(int argc, char **argv)
 		if (p == NULL)
 			printf("never printed\n");
 
-		/* mean and standard deviation of the trials */
-		double mean = 0, var = 0;
-		for (int t = 0; t < TRIALS; t++)
-			mean += ns[t] / TRIALS;
-		for (int t = 0; t < TRIALS; t++)
-			var += (ns[t] - mean) * (ns[t] - mean) / TRIALS;
-
-		printf("%ld %.2f %.2f\n", ws_kb, mean, sqrt(var));
+		/* median and median absolute deviation of the trials */
+		double med = median(ns, TRIALS);
+		printf("%ld %.2f %.2f\n", ws_kb, med, mad(ns, TRIALS, med));
 		fflush(stdout);
 		free(buf);
 	}

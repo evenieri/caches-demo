@@ -6,8 +6,8 @@
 # Writes  <images>/bandwidth_<host>.png (triad), bandwidth_read_<host>.png, latency_<host>.png
 #         <images>/bandwidth_compare.png, ...   (the 3 machines side by side)
 #
-# One panel per machine. Each point is the mean of the trials,
-# the error bar is the standard deviation.
+# One panel per machine. Each point is the median of the trials,
+# the error bar is the median absolute deviation (MAD).
 # Background: green = fits in L1, yellow = L2, red = L3, white = DRAM.
 import glob
 import os

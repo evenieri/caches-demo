@@ -7,6 +7,8 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <math.h>
 
 struct machine {
 	const char *name;
@@ -46,4 +48,30 @@ struct machine tune(int argc, char **argv)
 			return MACHINES[i];
 	printf("# unknown machine '%s', using the default settings\n", name);
 	return DEFAULT;
+}
+
+/*
+ * Median of the trials, and median absolute deviation (MAD) as the spread.
+ * The OS sometimes stops the thread for a few ms (on Grace: a kernel worker
+ * every ~110 ms); the median ignores such a trial, the mean does not.
+ */
+int compare_double(const void *x, const void *y)
+{
+	double a = *(const double *)x, b = *(const double *)y;
+	return (a > b) - (a < b);
+}
+
+/* median of v[0..n-1]; sorts v */
+double median(double *v, int n)
+{
+	qsort(v, n, sizeof(double), compare_double);
+	return (n % 2) ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
+}
+
+/* median absolute deviation from m (the median); overwrites v */
+double mad(double *v, int n, double m)
+{
+	for (int i = 0; i < n; i++)
+		v[i] = fabs(v[i] - m);
+	return median(v, n);
 }

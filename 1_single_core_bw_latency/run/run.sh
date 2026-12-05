@@ -7,6 +7,9 @@ MACHINE=${1:?usage: bash run/run.sh grace|a64fx|sg2044|spr}
 HOST=${HOST:-$(hostname -s)}
 # your results go to my_results/ (our reference results are in results/)
 RESULTS=${RESULTS:-my_results}
+# working sets per doubling of the size (1: 4, 8, 16, ... KB; 4: four times more points)
+STEPS=${STEPS:-1}
+
 mkdir -p bin $RESULTS
 
 # 1. Compile.
@@ -35,6 +38,6 @@ if [ ! -s $RESULTS/${HOST}_caches.txt ] && [ $MACHINE = a64fx ]; then
 fi
 
 # 3. Run, pinned to core 0 (the thread never moves to another core and cache)
-taskset -c 0 bin/stream_mini   -tune=$MACHINE              | tee $RESULTS/${HOST}_bandwidth.txt
-taskset -c 0 bin/stream_mini   -tune=$MACHINE -kernel=read | tee $RESULTS/${HOST}_bandwidth_read.txt
-taskset -c 0 bin/pointer_chase -tune=$MACHINE              | tee $RESULTS/${HOST}_latency.txt
+taskset -c 0 bin/stream_mini   -tune=$MACHINE -steps=$STEPS              | tee $RESULTS/${HOST}_bandwidth.txt
+taskset -c 0 bin/stream_mini   -tune=$MACHINE -steps=$STEPS -kernel=read | tee $RESULTS/${HOST}_bandwidth_read.txt
+taskset -c 0 bin/pointer_chase -tune=$MACHINE -steps=$STEPS              | tee $RESULTS/${HOST}_latency.txt

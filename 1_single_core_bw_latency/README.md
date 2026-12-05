@@ -5,8 +5,9 @@
 #   -kernel   copy | scale | add | triad | read   (default: triad)
 #   -line     linea di cache in byte (default: 64)
 #   -min/-max working set iniziale/finale in KB (default: 4 .. 1048576)
+#   -steps    working set per ogni raddoppio della dimensione (default: 1)
 #   le opzioni esplicite vincono su -tune
-# output: size_KB media deviazione_standard   (GB/s; ns per pointer_chase)
+# output: size_KB mediana MAD   (su 10 trial; GB/s, ns per pointer_chase)
 ```
 
 ## Esempi
@@ -31,9 +32,9 @@ gcc -O3 -march=native src/stream_mini.c   -o bin/stream_mini   -lm
 gcc -O2 src/pointer_chase.c -o bin/pointer_chase -lm
 
 printf "L1 64K\nL2 1024K\nL3 116736K\n" > results_solution/tau-1_caches.txt
-taskset -c 0 bin/stream_mini   -min=4 -max=1048576              > results_solution/tau-1_bandwidth.txt
-taskset -c 0 bin/stream_mini   -min=4 -max=1048576 -kernel=read > results_solution/tau-1_bandwidth_read.txt
-taskset -c 0 bin/pointer_chase -line=64 -min=4 -max=1048576  > results_solution/tau-1_latency.txt
+taskset -c 0 bin/stream_mini   -min=4 -max=1048576 -steps=8              > results_solution/tau-1_bandwidth.txt
+taskset -c 0 bin/stream_mini   -min=4 -max=1048576 -steps=8 -kernel=read > results_solution/tau-1_bandwidth_read.txt
+taskset -c 0 bin/pointer_chase -line=64 -min=4 -max=1048576 -steps=8  > results_solution/tau-1_latency.txt
 ```
 
 ```bash

@@ -12,10 +12,11 @@
  * The working set is the TOTAL memory of the three arrays a, b, c
  * (copy and scale use only two of them).
  *
- * Usage:   ./stream_mini [-tune=grace|a64fx|sg2044|spr] [-kernel=K] [-min=KB] [-max=KB]
+ * Usage:   ./stream_mini [-tune=grace|a64fx|sg2044|spr] [-kernel=K] [-min=KB] [-max=KB] [-steps=N]
  *          K = copy|scale|add|triad|read (default: triad), sweep from -min to -max
+ *          with N working sets per doubling (default 1)
  *          (default and -tune values: see machines.h)
- * Output:  one line per working set:  <size_KB> <mean_GB/s> <std_GB/s>
+ * Output:  one line per working set:  <size_KB> <median_GB/s> <MAD_GB/s>
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,7 +26,7 @@
 #include "machines.h"
 
 #define BYTES_PER_TRIAL (1L << 30)    /* ~1 GB of traffic per trial */
-#define TRIALS   3                    /* mean and std over 3 trials */
+#define TRIALS   10                   /* median over 10 trials */
 #ifndef NACC
 #define NACC     16                   /* partial sums of the read kernel (A64FX: 32) */
 #endif
@@ -113,9 +114,22 @@ int main(int argc, char **argv)
 		if (kernel && strcmp(kernel, NAME[j]) == 0)
 			k = j;
 
-	printf("# size_KB bandwidth_GBs_mean bandwidth_GBs_std  (%s)\n", NAME[k]);
+	printf("# size_KB bandwidth_GBs_median bandwidth_GBs_mad  (%s)\n", NAME[k]);
 
-	for (long ws_kb = min_kb; ws_kb <= max_kb; ws_kb *= 2) {
+	/* -steps=N: N working sets per doubling, evenly spaced on a log scale
+	 * (default 1: 4, 8, 16, ... KB) */
+	int steps = option(argc, argv, "-steps=") ? atoi(option(argc, argv, "-steps=")) : 1;
+	if (steps < 1)
+		steps = 1;
+	long prev_kb = 0;
+	for (int i = 0; ; i++) {
+		long ws_kb = lround(min_kb * pow(2.0, (double)i / steps));
+		if (ws_kb > max_kb)
+			break;
+		if (ws_kb == prev_kb)            /* small sizes: rounding gives the same KB */
+			continue;
+		prev_kb = ws_kb;
+
 		long n     = ws_kb * 1024 / (3 * sizeof(double)) / 64 * 64;   /* elements per array, multiple of 64 */
 		long bytes = BYTES[k] * n;                          /* bytes moved by ONE kernel */
 		long reps  = BYTES_PER_TRIAL / bytes + 1;           /* kernel repetitions        */
@@ -161,14 +175,9 @@ int main(int argc, char **argv)
 		    (k != READ && written[k][n / 2] != expected[k]))
 			fprintf(stderr, "ERROR: wrong result\n");
 
-		/* mean and standard deviation of the trials */
-		double mean = 0, var = 0;
-		for (int t = 0; t < TRIALS; t++)
-			mean += gbs[t] / TRIALS;
-		for (int t = 0; t < TRIALS; t++)
-			var += (gbs[t] - mean) * (gbs[t] - mean) / TRIALS;
-
-		printf("%ld %.1f %.1f\n", ws_kb, mean, sqrt(var));
+		/* median and median absolute deviation of the trials */
+		double med = median(gbs, TRIALS);
+		printf("%ld %.1f %.1f\n", ws_kb, med, mad(gbs, TRIALS, med));
 		fflush(stdout);
 		free(buf);
 	}
