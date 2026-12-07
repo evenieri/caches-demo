@@ -1,4 +1,4 @@
-# 2 - banda su tanti core
+# 2 - bandwidth on many cores
 
 Sophgo SG2044, Fujitsu A64FX, NVIDIA Grace Superchip.
 

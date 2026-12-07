@@ -9,10 +9,10 @@
 #   -kernel   copy | scale | add | triad | read   (default: triad)
 # pinning:  OMP_PLACES=cores
 #   OMP_PROC_BIND=close   compact       OMP_PROC_BIND=spread   distributed
-# output: thread media deviazione_standard   (banda totale in GB/s)
+# output: threads mean standard_deviation   (total bandwidth in GB/s)
 ```
 
-## Esempi
+## Examples
 
 ```bash
 gcc -O3 -march=native -fopenmp src/stream_omp.c -o bin/stream_omp -lm
@@ -25,7 +25,7 @@ OMP_PROC_BIND=close  bin/stream_omp -tune=grace -level=L1 -kernel=read
 OMP_PROC_BIND=close  bin/stream_omp -ws=64 -step=12                 # 64 KB per core
 ```
 
-## Comandi dei nostri `results_solution/`
+## Commands of our `results_solution/`
 
 ```bash
 # NVIDIA Grace Superchip
@@ -86,6 +86,6 @@ OMP_PROC_BIND=spread bin/stream_omp -ws=1048576 -step=1 -kernel=read > results_s
 ```
 
 ```bash
-# in locale: legge results_solution/
+# in local: reads results_solution/
 python3 plot/plot.py        # -> results_images/
 ```

@@ -1,25 +1,25 @@
 ```bash
 # 3_matmul_blocking: C = A * B, n x n, one core, on peak-2
-#   src/student.c    the only file to edit (matmul_naive stays as it is; the two
+#   src/matmul.c    the only file to edit (matmul_naive stays as it is; the two
 #                    matmul_opt_* functions both start as the naive 3-loop version)
 #   src/harness.c    measures time and checks the result (do not edit)
 #   goal: 1) first optimization   2) second optimization
 ```
 
-## Opzioni
+## Options
 
 ```bash
 # bin/matmul [-tune=M] [-n=N] [-block=BS] [-kernel=K] [-reps=R]
 #   -tune     sg2044   n and starting block of the machine (n is fixed by us)
 #   -n        matrix size
 #   -block    BS passed to matmul_opt_blocked
-#   -kernel   blocked (default) | loop_interchange: your functions in src/student.c
+#   -kernel   blocked (default) | loop_interchange: your functions in src/matmul.c
 #             naive: matmul_naive, the 3-loop reference
 #   -reps     repetitions, best time is kept (default 1)
 # output: kernel n block seconds GFLOP/s check      (check must be OK)
 ```
 
-## Sul nodo
+## On the node
 
 All the runs are done on peak-2, inside a `salloc` allocation.
 
@@ -44,34 +44,34 @@ mkdir -p bin my_results
 ## Baseline naive
 
 ```bash
-gcc $FLAGS src/harness.c src/student.c -lm -o bin/matmul
+gcc $FLAGS src/harness.c src/matmul.c -lm -o bin/matmul
 bin/matmul -tune=$M -kernel=naive > my_results/${H}_naive.txt          # 1-2 minutes
 ```
 
-## Prima ottimizzazione
+## First optimization
 
 ```bash
 # hint: the loops can be swapped; the innermost loop must run along a row of B and C
-# edit matmul_opt_loop_interchange in src/student.c, then:
-gcc $FLAGS src/harness.c src/student.c -lm -o bin/matmul
+# edit matmul_opt_loop_interchange in src/matmul.c, then:
+gcc $FLAGS src/harness.c src/matmul.c -lm -o bin/matmul
 bin/matmul -tune=$M -kernel=loop_interchange -reps=3                   # check = OK ?
 bin/matmul -tune=$M -kernel=loop_interchange -reps=3 > my_results/${H}_interchange.txt
 ```
 
-## Seconda ottimizzazione
+## Second optimization
 
 ```bash
 # hint: three bs x bs blocks of doubles take 3 * bs * bs * 8 bytes: compare with L1 and L2
 lscpu | grep -i cache
 # hint: try bs = 16 32 64 128 256 ; n is not always a multiple of bs
-# edit matmul_opt_blocked in src/student.c, then:
-gcc $FLAGS src/harness.c src/student.c -lm -o bin/matmul
+# edit matmul_opt_blocked in src/matmul.c, then:
+gcc $FLAGS src/harness.c src/matmul.c -lm -o bin/matmul
 bin/matmul -tune=$M -kernel=blocked -block=64                          # check = OK ?
 bin/matmul -tune=$M -kernel=blocked -block=128
 bin/matmul -tune=$M -kernel=blocked -block=256
 ```
 
-## Misure per i grafici
+## Measurements for the plots
 
 ```bash
 # chosen version (block from -tune, or -block=BS) and block sweep
@@ -100,7 +100,7 @@ bin/matmul -tune=$M -kernel=blocked -n=3072 -reps=1 >> my_results/${H}_size_bloc
 exit                                # release the allocation
 ```
 
-## In locale
+## In local
 
 ```bash
 cd caches-demo/3_matmul_blocking

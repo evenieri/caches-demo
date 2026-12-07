@@ -1,15 +1,15 @@
-# 1 - banda e latenza su un core
+# 1 - bandwidth and latency on one core
 
 Sophgo SG2044, Fujitsu A64FX, NVIDIA Grace Superchip.
 
-## Banda, triad
+## Bandwidth, triad
 
-![Banda, triad](results_images/bandwidth/crossarch/bandwidth_compare.png)
+![Bandwidth, triad](results_images/bandwidth/crossarch/bandwidth_compare.png)
 
-## Banda, read
+## Bandwidth, read
 
-![Banda, read](results_images/bandwidth/crossarch/bandwidth_read_compare.png)
+![Bandwidth, read](results_images/bandwidth/crossarch/bandwidth_read_compare.png)
 
-## Latenza
+## Latency
 
-![Latenza](results_images/latency/crossarch/latency_compare.png)
+![Latency](results_images/latency/crossarch/latency_compare.png)

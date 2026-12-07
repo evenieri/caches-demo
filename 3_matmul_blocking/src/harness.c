@@ -5,9 +5,9 @@
  *   -tune    grace | sg2044: default n and block size of the machine
  *   -n       matrix size (default: from -tune, else 512)
  *   -block   block size passed to the matmul_opt_* functions (default: from -tune, else 32)
- *   -kernel  blocked:           matmul_opt_blocked in student.c (default)
- *            loop_interchange:  matmul_opt_loop_interchange in student.c
- *            naive:             matmul_naive in student.c, the reference with three loops
+ *   -kernel  blocked:           matmul_opt_blocked in matmul.c (default)
+ *            loop_interchange:  matmul_opt_loop_interchange in matmul.c
+ *            naive:             matmul_naive in matmul.c, the reference with three loops
  *   -reps    repetitions, the best time is kept (default 1)
  * Output:  kernel n block seconds GFLOP/s check
  */

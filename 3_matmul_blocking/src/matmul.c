@@ -1,5 +1,5 @@
 /*
- * student.c - the only file you edit (the two matmul_opt_* functions, one per step;
+ * matmul.c - the only file you edit (the two matmul_opt_* functions, one per step;
  * matmul_naive is the reference and stays the same).
  *
  * Compute C = A * B for n x n matrices of doubles, stored by rows:

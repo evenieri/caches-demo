@@ -10,7 +10,7 @@
 # output: size_KB median MAD   (over 10 trials; GB/s, ns per pointer_chase)
 ```
 
-## Esempi
+## Examples
 
 ```bash
 gcc -O3 -march=native src/stream_mini.c   -o bin/stream_mini   -lm
@@ -23,7 +23,7 @@ taskset -c 0 bin/pointer_chase -tune=grace
 taskset -c 0 bin/pointer_chase -line=128 -min=1024 -max=1024   # a single point
 ```
 
-## Comandi dei nostri `results_solution/`
+## Commands of our `results_solution/`
 
 ```bash
 # NVIDIA Grace Superchip
@@ -50,6 +50,6 @@ taskset -c 0 bin/pointer_chase -line=64 -min=4 -max=1048576  > results_solution/
 ```
 
 ```bash
-# in locale: legge results_solution/
+# in local: reads results_solution/
 python3 plot/plot.py        # -> results_images/
 ```
