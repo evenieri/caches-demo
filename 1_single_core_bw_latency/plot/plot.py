@@ -3,8 +3,9 @@
 #     python3 plot/plot.py my_results    your results:       my_results/ -> my_images/
 #
 # Reads   <results>/<host>_caches.txt, <host>_bandwidth.txt, <host>_latency.txt
-# Writes  <images>/bandwidth_<host>.png (triad), bandwidth_read_<host>.png, latency_<host>.png
-#         <images>/bandwidth_compare.png, ...   (the 3 machines side by side)
+# Writes  <images>/bandwidth/<host>/bandwidth_<host>.png (triad), bandwidth_read_<host>.png
+#         <images>/latency/<host>/latency_<host>.png
+#         <images>/bandwidth/crossarch/bandwidth_compare.png, ...   (the 3 machines side by side)
 #
 # One panel per machine. Each point is the median of the trials,
 # the error bar is the median absolute deviation (MAD).
@@ -61,6 +62,7 @@ def read_caches(host):
 
 
 def plot(kind, ylabel, filename, hosts, log_y=False):
+    """filename is relative to IMAGES, with its subfolder (bandwidth/, latency/)"""
     """One image, one panel per host in hosts."""
     fig, axes = plt.subplots(1, len(hosts), figsize=(6 * len(hosts), 4.5),
                              sharey=True, squeeze=False)
@@ -100,7 +102,7 @@ def plot(kind, ylabel, filename, hosts, log_y=False):
         axes[0][0].set_ylim(bottom=0)            # linear scale from 0
 
     plt.tight_layout()
-    os.makedirs(IMAGES, exist_ok=True)
+    os.makedirs(os.path.dirname(f"{IMAGES}/{filename}"), exist_ok=True)
     plt.savefig(f"{IMAGES}/{filename}", dpi=DPI)
     print("saved", f"{IMAGES}/{filename}")
     plt.close(fig)
@@ -115,13 +117,13 @@ COMPARE = ["mc-peak-2", "a64fx", "tau-1"]
 # one image per machine (bandwidth_<host>.png, ...), then the comparison of
 # the three machines side by side (bandwidth_compare.png, ...), only if all
 # of them have data (never a partial comparison)
-groups = [([h], f"_{h}") for h in hosts]
+groups = [([h], f"_{h}", h) for h in hosts]       # (machines, file tag, subfolder)
 if all(h in hosts for h in COMPARE):
-    groups.append((COMPARE, "_compare"))
+    groups.append((COMPARE, "_compare", "crossarch"))
 else:
     print("skip compare images: missing", [h for h in COMPARE if h not in hosts])
 
-for group, tag in groups:
-    plot("bandwidth",      "triad bandwidth (GB/s)", f"bandwidth{tag}.png",      group)
-    plot("bandwidth_read", "read bandwidth (GB/s)",  f"bandwidth_read{tag}.png", group)
-    plot("latency",        "access latency (ns)",    f"latency{tag}.png",        group, log_y=True)
+for group, tag, d in groups:
+    plot("bandwidth",      "triad bandwidth (GB/s)", f"bandwidth/{d}/bandwidth{tag}.png",      group)
+    plot("bandwidth_read", "read bandwidth (GB/s)",  f"bandwidth/{d}/bandwidth_read{tag}.png", group)
+    plot("latency",        "access latency (ns)",    f"latency/{d}/latency{tag}.png",          group, log_y=True)

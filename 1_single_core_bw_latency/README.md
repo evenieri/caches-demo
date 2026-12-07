@@ -1,13 +1,13 @@
 ```bash
 # stream_mini   [-tune=M] [-kernel=K] [-min=KB] [-max=KB]
 # pointer_chase [-tune=M] [-line=B]   [-min=KB] [-max=KB]
-#   -tune     grace | sg2044 | spr    (parametri in src/machines.h)
+#   -tune     grace | sg2044 | spr    (parameters in src/machines.h)
 #   -kernel   copy | scale | add | triad | read   (default: triad)
-#   -line     linea di cache in byte (default: 64)
-#   -min/-max working set iniziale/finale in KB (default: 4 .. 1048576)
-#   -steps    working set per ogni raddoppio della dimensione (default: 1)
-#   le opzioni esplicite vincono su -tune
-# output: size_KB mediana MAD   (su 10 trial; GB/s, ns per pointer_chase)
+#   -line     cache line in bytes (default: 64)
+#   -min/-max initial/final working set in KB (default: 4 .. 1048576)
+#   -steps    working set points per size doubling (default: 1)
+#   explicit options override -tune
+# output: size_KB median MAD   (over 10 trials; GB/s, ns per pointer_chase)
 ```
 
 ## Esempi
@@ -17,10 +17,10 @@ gcc -O3 -march=native src/stream_mini.c   -o bin/stream_mini   -lm
 gcc -O2               src/pointer_chase.c -o bin/pointer_chase -lm
 
 taskset -c 0 bin/stream_mini -tune=grace                       # triad
-taskset -c 0 bin/stream_mini -tune=grace -kernel=read          # solo letture
-taskset -c 0 bin/stream_mini -kernel=copy -min=32 -max=1024    # un tratto dello sweep
+taskset -c 0 bin/stream_mini -tune=grace -kernel=read          # reads only
+taskset -c 0 bin/stream_mini -kernel=copy -min=32 -max=1024    # a slice of the sweep
 taskset -c 0 bin/pointer_chase -tune=grace
-taskset -c 0 bin/pointer_chase -line=128 -min=1024 -max=1024   # un solo punto
+taskset -c 0 bin/pointer_chase -line=128 -min=1024 -max=1024   # a single point
 ```
 
 ## Comandi dei nostri `results_solution/`

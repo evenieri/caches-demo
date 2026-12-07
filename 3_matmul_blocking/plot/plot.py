@@ -5,10 +5,10 @@
 # Reads   <results>/<host>_naive.txt, <host>_interchange.txt, <host>_blocked.txt, <host>_block_sweep.txt
 #         (lines of ./matmul:  kernel n block seconds GFLOP/s check)
 # Reads   <results>/<host>_size_naive.txt, <host>_size_interchange.txt, <host>_size_blocked.txt
-# Writes  <images>/matmul_levels_<host>.png   naive, loop interchange, blocked: GFLOP/s and speedup
-#         <images>/matmul_block_<host>.png    GFLOP/s against the block size
-#         <images>/matmul_size_<host>.png     GFLOP/s against the matrix size n
-#         <images>/matmul_*_compare.png       the machines side by side
+# Writes  <images>/<host>/matmul_levels_<host>.png naive, loop interchange, blocked: GFLOP/s and speedup
+#         <images>/<host>/matmul_block_<host>.png   GFLOP/s against the block size
+#         <images>/<host>/matmul_size_<host>.png    GFLOP/s against the matrix size n
+#         <images>/crossarch/matmul_*_compare.png the machines side by side
 import os
 import sys
 import numpy as np
@@ -117,7 +117,7 @@ def size_panel(ax, host):
 
 def save(fig, name):
     plt.tight_layout()
-    os.makedirs(IMAGES, exist_ok=True)
+    os.makedirs(os.path.dirname(f"{IMAGES}/{name}"), exist_ok=True)
     plt.savefig(f"{IMAGES}/{name}", dpi=DPI)
     print("saved", f"{IMAGES}/{name}")
     plt.close(fig)
@@ -143,11 +143,11 @@ for kind, panel in [("levels", levels_panel), ("block", block_panel), ("size", s
     for host in ready:                                           # one image per machine
         fig, ax = plt.subplots(figsize=(6, 4.8))
         panel(ax, host)
-        save(fig, f"matmul_{kind}_{host}.png")
+        save(fig, f"{host}/matmul_{kind}_{host}.png")
     if all(h in ready for h in COMPARE):                         # the machines side by side, only if all have data
         fig, axes = plt.subplots(1, len(COMPARE), figsize=(6 * len(COMPARE), 4.8))
         for ax, host in zip(axes, COMPARE):
             panel(ax, host)
-        save(fig, f"matmul_{kind}_compare.png")
+        save(fig, f"crossarch/matmul_{kind}_compare.png")
     else:
         print(f"skip compare image ({kind}): missing", [h for h in COMPARE if h not in ready])

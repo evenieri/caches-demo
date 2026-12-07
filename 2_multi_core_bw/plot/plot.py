@@ -4,7 +4,7 @@
 #
 # Reads   <results>/<host>_multicore_<policy>_<level>.txt
 #         policy = compact | distributed
-# Writes  <images>/bandwidth_multicore_<host>.png
+# Writes  <images>/bandwidth/<host>/bandwidth_multicore_<host>.png
 #
 # One image per machine, two panels (compact, distributed), one curve per
 # working set level. Each point is the mean of the trials, the error bar
@@ -198,9 +198,9 @@ def finish(fig, axes, kernel, filename, legend_everywhere=False):
     for ax in (axes if legend_everywhere else axes[:1]):
         ax.legend(fontsize=8)
     plt.tight_layout()
-    os.makedirs(IMAGES, exist_ok=True)
-    plt.savefig(f"{IMAGES}/{filename}", dpi=DPI)
-    print("saved", f"{IMAGES}/{filename}")
+    os.makedirs(os.path.dirname(f"{IMAGES}/bandwidth/{filename}"), exist_ok=True)
+    plt.savefig(f"{IMAGES}/bandwidth/{filename}", dpi=DPI)
+    print("saved", f"{IMAGES}/bandwidth/{filename}")
     plt.close(fig)
 
 
@@ -217,7 +217,7 @@ for suffix, kernel in [("", "triad"), ("_read", "read")]:
         fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), sharey=True)
         for ax, policy in zip(axes, POLICIES):
             panel(ax, host, policy, suffix, kernel)
-        finish(fig, axes, kernel, f"bandwidth_multicore_{host}{suffix}.png")
+        finish(fig, axes, kernel, f"{host}/bandwidth_multicore_{host}{suffix}.png")
 
     # one image per pinning policy: the machines side by side,
     # only when ALL the machines of COMPARE have data (never a partial comparison)
@@ -230,5 +230,5 @@ for suffix, kernel in [("", "triad"), ("_read", "read")]:
                                  sharey=True, squeeze=False)
         for ax, host in zip(axes[0], COMPARE):
             panel(ax, host, policy, suffix, kernel)
-        finish(fig, axes[0], kernel, f"bandwidth_multicore_compare_{policy}{suffix}.png",
+        finish(fig, axes[0], kernel, f"crossarch/bandwidth_multicore_compare_{policy}{suffix}.png",
                legend_everywhere=True)

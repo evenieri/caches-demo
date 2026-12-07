@@ -2,10 +2,10 @@
 # stream_omp -ws=KB | -tune=M -level=L  [-step=N] [-kernel=K]
 # stream_omp -tune=M -list
 #   -ws       working set per core in KB
-#   -tune     grace | sg2044 | spr    (parametri in src/machines.h)
-#   -level    livello di M (working set per core da src/machines.h)
-#   -list     stampa i livelli di M
-#   -step     distanza tra due numeri di core (default: 1)
+#   -tune     grace | sg2044 | spr    (parameters in src/machines.h)
+#   -level    level of M (per-core working set from src/machines.h)
+#   -list     print the levels of M
+#   -step     gap between consecutive core counts (default: 1)
 #   -kernel   copy | scale | add | triad | read   (default: triad)
 # pinning:  OMP_PLACES=cores
 #   OMP_PROC_BIND=close   compact       OMP_PROC_BIND=spread   distributed
@@ -18,7 +18,7 @@
 gcc -O3 -march=native -fopenmp src/stream_omp.c -o bin/stream_omp -lm
 export OMP_PLACES=cores
 
-bin/stream_omp -tune=grace -list                                    # livelli
+bin/stream_omp -tune=grace -list                                    # levels
 OMP_PROC_BIND=close  bin/stream_omp -tune=grace -level=L2 -step=8   # compact
 OMP_PROC_BIND=spread bin/stream_omp -tune=grace -level=DRAM -step=8 # distributed
 OMP_PROC_BIND=close  bin/stream_omp -tune=grace -level=L1 -kernel=read

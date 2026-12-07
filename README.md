@@ -2,23 +2,25 @@
 # caches-demo
 #   1_single_core_bw_latency/   banda e latenza su 1 core
 #   2_multi_core_bw/            banda su 1 ... tutti i core
+#   3_matmul_blocking/          matmul: loop interchange e blocking, speedup su 1 core
 #   results_solution/ results_images/   nostri riferimenti (in ogni campagna)
 #   my_results/ my_images/      vostre run (in ogni campagna)
 
 # dipendenze del plot (in locale)
 pip install numpy matplotlib
 
-# copiare la repo sul nodo (da locale)
-scp -r caches-demo <host>:          # <host> = peak-2 | tau-1 | mu-2
-ssh <host>
+# copy the repo to the node (from local)
+scp -r caches-demo peak-2:
+ssh peak-2
 
-# solo peak-2: GCC 14
-module load gcc-14.2.0
+# on the login node: ask for one allocation, then work in the shell that opens
+salloc -N1 -n1 -c1                  # for the multi-core campaign ask for more cores (-c)
+module load gcc-14.2.0              # GCC 14
 
 # variabili
-M=sg2044                            # sg2044 (peak-2) | grace (tau-1) | spr (mu-2)
-FLAGS="-march=rv64gcv"              # sg2044; grace, spr: -march=native
-H=$(hostname -s)
+M=sg2044
+FLAGS="-march=rv64gcv"
+H=mc-peak-2                         # the name plot.py looks for in my_results/
 ```
 
 ## 1_single_core_bw_latency
@@ -30,10 +32,8 @@ mkdir -p bin my_results
 gcc -O3 $FLAGS src/stream_mini.c   -o bin/stream_mini   -lm
 gcc -O2        src/pointer_chase.c -o bin/pointer_chase -lm
 
-# dimensioni delle cache (da: lscpu | grep -i cache)
-printf "L1 64K\nL2 2048K\nL3 65536K\n"  > my_results/${H}_caches.txt   # peak-2
-# printf "L1 64K\nL2 1024K\nL3 116736K\n" > my_results/${H}_caches.txt   # tau-1
-# printf "L1 48K\nL2 2048K\nL3 <KB>K\n"   > my_results/${H}_caches.txt   # mu-2: L3 da lscpu
+# cache sizes (from: lscpu | grep -i cache)
+printf "L1 64K\nL2 2048K\nL3 65536K\n" > my_results/${H}_caches.txt
 
 # banda (triad, read) e latenza, sul core 0
 taskset -c 0 bin/stream_mini   -tune=$M              > my_results/${H}_bandwidth.txt
@@ -50,10 +50,9 @@ mkdir -p bin my_results
 gcc -O3 $FLAGS -fopenmp src/stream_omp.c -o bin/stream_omp -lm
 
 export OMP_PLACES=cores
-bin/stream_omp -tune=$M -list                  # livelli della macchina
+bin/stream_omp -tune=$M -list                  # levels of the machine
 
 # curve: pinning (close = compact, spread = distributed) x livello x kernel
-# L3fit solo su peak-2 e tau-1; mu-2: L1 L2 L3 DRAM
 OMP_PROC_BIND=close  bin/stream_omp -tune=$M -level=L1    -step=8 > my_results/${H}_multicore_compact_L1.txt
 OMP_PROC_BIND=close  bin/stream_omp -tune=$M -level=L2    -step=8 > my_results/${H}_multicore_compact_L2.txt
 OMP_PROC_BIND=close  bin/stream_omp -tune=$M -level=L3fit -step=8 > my_results/${H}_multicore_compact_L3fit.txt
@@ -79,12 +78,37 @@ OMP_PROC_BIND=spread bin/stream_omp -tune=$M -level=L3    -step=8 -kernel=read >
 OMP_PROC_BIND=spread bin/stream_omp -tune=$M -level=DRAM  -step=8 -kernel=read > my_results/${H}_multicore_distributed_DRAM_read.txt
 ```
 
-## In locale
+## 3_matmul_blocking
+
+```bash
+cd ~/caches-demo/3_matmul_blocking
+mkdir -p bin my_results
+FLAGS="-O3 -march=rv64gcv"
+
+# baseline: matmul_naive (1-2 minutes)
+gcc $FLAGS src/harness.c src/student.c -lm -o bin/matmul
+bin/matmul -tune=$M -kernel=naive > my_results/${H}_naive.txt
+
+# 1) edit matmul_opt_loop_interchange in src/student.c, then recompile
+gcc $FLAGS src/harness.c src/student.c -lm -o bin/matmul
+bin/matmul -tune=$M -kernel=loop_interchange -reps=3                   # check = OK ?
+bin/matmul -tune=$M -kernel=loop_interchange -reps=3 > my_results/${H}_interchange.txt
+
+# 2) edit matmul_opt_blocked in src/student.c, then recompile
+gcc $FLAGS src/harness.c src/student.c -lm -o bin/matmul
+bin/matmul -tune=$M -kernel=blocked -reps=3 > my_results/${H}_blocked.txt
+for b in 16 32 64 128 256; do bin/matmul -tune=$M -kernel=blocked -block=$b; done | tee my_results/${H}_block_sweep.txt   # block sweep
+```
+
+The matrix size sweep is in `3_matmul_blocking/README.md`, with the hints for the two steps.
+
+## In local
 
 ```bash
 cd caches-demo
-scp -r '<host>:caches-demo/1_single_core_bw_latency/my_results' 1_single_core_bw_latency/
-scp -r '<host>:caches-demo/2_multi_core_bw/my_results'          2_multi_core_bw/
+scp -r 'peak-2:caches-demo/1_single_core_bw_latency/my_results' 1_single_core_bw_latency/
+scp -r 'peak-2:caches-demo/2_multi_core_bw/my_results'          2_multi_core_bw/
+scp -r 'peak-2:caches-demo/3_matmul_blocking/my_results'        3_matmul_blocking/
 
 cd 1_single_core_bw_latency
 python3 plot/plot.py my_results     # -> my_images/
@@ -92,7 +116,10 @@ python3 plot/plot.py my_results     # -> my_images/
 cd ../2_multi_core_bw
 python3 plot/plot.py my_results     # -> my_images/
 
-# grafici di confronto dei nostri riferimenti
+cd ../3_matmul_blocking
+python3 plot/plot.py my_results     # -> my_images/   (matmul_levels_*.png: speedup)
+
+# comparison plots of our reference machines
 #   1_single_core_bw_latency/compare.md
 #   2_multi_core_bw/compare.md
 ```
@@ -102,4 +129,6 @@ python3 plot/plot.py my_results     # -> my_images/
 ```bash
 cd ~/caches-demo/1_single_core_bw_latency && bash run/run.sh $M        # -> my_results/
 cd ~/caches-demo/2_multi_core_bw          && bash run/run.sh $M 8      # step 8
+
+exit                                # release the allocation
 ```
