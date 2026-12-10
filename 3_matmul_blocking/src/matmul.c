@@ -29,22 +29,35 @@ void matmul_naive(int n, const double *A, const double *B, double *C)
 				C[i*n + j] += A[i*n + k] * B[k*n + j];
 }
 
+/* Exercise 2, solution: loop interchange (i, k, j). The inner loop over j reads
+ * B and C along a row (consecutive addresses), while the naive i, j, k order
+ * jumps n * 8 bytes at every step of B. */
 void matmul_opt_loop_interchange(int n, int bs, const double *A, const double *B, double *C)
 {
 	(void)bs;                                   /* not used here, nor by the naive version */
 
 	for (int i = 0; i < n; i++)
-		for (int j = 0; j < n; j++)
-			for (int k = 0; k < n; k++)
-				C[i*n + j] += A[i*n + k] * B[k*n + j];
+		for (int k = 0; k < n; k++) {
+			double a = A[i*n + k];                  /* fixed in the j loop */
+			for (int j = 0; j < n; j++)
+				C[i*n + j] += a * B[k*n + j];
+		}
 }
 
+/* Exercise 3, solution: blocks of bs x bs. The three blocks of A, B, C
+ * (3 * bs * bs * 8 bytes) stay in the cache while they are used; inside a
+ * block the order is i, k, j as in Exercise 2. */
 void matmul_opt_blocked(int n, int bs, const double *A, const double *B, double *C)
 {
-	(void)bs;                                   /* remove this line when you use bs */
-
-	for (int i = 0; i < n; i++)
-		for (int j = 0; j < n; j++)
-			for (int k = 0; k < n; k++)
-				C[i*n + j] += A[i*n + k] * B[k*n + j];
+	/* blocks: C(ii,jj) += A(ii,kk) * B(kk,jj) */
+	for (int ii = 0; ii < n; ii += bs)
+		for (int kk = 0; kk < n; kk += bs)
+			for (int jj = 0; jj < n; jj += bs)
+				/* inside the block: loop interchange (i, k, j) */
+				for (int i = ii; i < ii + bs; i++)
+					for (int k = kk; k < kk + bs; k++) {
+						double a = A[i*n + k];      /* fixed in the j loop */
+						for (int j = jj; j < jj + bs; j++)
+							C[i*n + j] += a * B[k*n + j];
+					}
 }
