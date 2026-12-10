@@ -2,5 +2,5 @@ bin/
 my_results/
 my_images/
 __pycache__/
-# campaign 3: solutions of the exercise, only in the matmul-solutions branch
+# campaign 3: local copy of the solutions (they are in src/matmul.c of the matmul-solutions branch)
 3_matmul_blocking/solution/
