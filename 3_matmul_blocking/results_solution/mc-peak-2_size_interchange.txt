@@ -1,0 +1,6 @@
+loop_interchange 256 256 0.017 1.98 OK
+loop_interchange 512 256 0.136 1.98 OK
+loop_interchange 1024 256 1.250 1.72 OK
+loop_interchange 1536 256 5.105 1.42 OK
+loop_interchange 2048 256 13.098 1.31 OK
+loop_interchange 3072 256 47.042 1.23 OK

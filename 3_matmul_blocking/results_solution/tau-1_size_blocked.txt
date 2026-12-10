@@ -1,0 +1,7 @@
+blocked 256 128 0.003 10.46 OK
+blocked 512 128 0.026 10.20 OK
+blocked 1024 128 0.217 9.92 OK
+blocked 1536 128 0.709 10.23 OK
+blocked 2048 128 1.881 9.13 OK
+blocked 3072 128 5.784 10.03 OK
+blocked 4096 128 16.924 8.12 OK

@@ -186,7 +186,7 @@ int main(int argc, char **argv)
 	const char *step_s = option(argc, argv, "-step=");
 	const char *kernel = option(argc, argv, "-kernel=");
 
-	/* -list: print the levels of the machine (used by run/run.sh) */
+	/* -list: print the names of the levels of the machine */
 	if (m && option(argc, argv, "-list") != NULL) {
 		for (int i = 0; m->levels[i].name; i++)
 			printf("%s ", m->levels[i].name);

@@ -1,125 +1,112 @@
-```bash
 # caches-demo
-#   1_single_core_bw_latency/   bandwidth and latency on 1 core
-#   2_multi_core_bw/            bandwidth from 1 to all the cores
-#   3_matmul_blocking/          matmul: loop interchange and blocking, speedup on 1 core
-#   results_solution/ results_images/   our reference results (in every campaign)
-#   my_results/ my_images/      your runs (in every campaign)
 
-# plot dependencies (in local)
+Commands of Lab 1 (Computer Architectures M), as in the slides.
+
+## Access to Monte Cimone
+
+```bash
+# on your computer: copy the repo to your home (shared by login and nodes)
+cd && git clone https://github.com/evenieri/caches-demo
+python3 -m venv ~/.venv-caches-demo          # python environment for the plots (outside the repo)
+source ~/.venv-caches-demo/bin/activate      # again in every new terminal
 pip install numpy matplotlib
+scp -P 2223 -r caches-demo <user>@beta.dei.unibo.it:
+ssh -p 2223 <user>@beta.dei.unibo.it # ssh into login node
 
-# copy the repo to the node (from local)
-scp -r caches-demo peak-2:
-ssh peak-2
+salloc -p peak -N1 --exclusive --time=02:00:00 # request a node of Sophgo SG2044
+srun --pty bash -l
 
-# on the login node: ask for one allocation, then work in the shell that opens
-salloc -N1 -n1 -c1                  # for the multi-core campaign ask for more cores (-c)
-module load gcc-14.2.0              # GCC 14
-
-# variables
-M=sg2044
-FLAGS="-march=rv64gcv"
-H=mc-peak-2                         # the name plot.py looks for in my_results/
+# on the node (keep this shell for all the exercises)
+module load gcc-14.2.0 # load gcc compiler
+H=$(hostname -s) # mc-peak-1 | mc-peak-2
+echo $H
 ```
 
-## 1_single_core_bw_latency
+## Exercise 0: compile and run STREAM and pointer chase on Sophgo SG2044
 
 ```bash
 cd ~/caches-demo/1_single_core_bw_latency
 mkdir -p bin my_results
 
-gcc -O3 $FLAGS src/stream_mini.c   -o bin/stream_mini   -lm
-gcc -O2        src/pointer_chase.c -o bin/pointer_chase -lm
+# compilation of STREAM and pointer chase
+gcc -O3 -march=rv64gcv src/stream_mini.c   -o bin/stream_mini   -lm   # -O3 + rv64gcv: vectorized (RVV) kernels
+gcc -O2                src/pointer_chase.c -o bin/pointer_chase -lm   # -O2: plain scalar code, a chain of dependent loads
 
-# cache sizes (from: lscpu | grep -i cache)
-printf "L1 64K\nL2 2048K\nL3 65536K\n" > my_results/${H}_caches.txt
+# benchmark, pinned on core 63 (-c 63), 2 working sets per size doubling (-steps=2)
+taskset -c 63 bin/stream_mini   -tune=sg2044 -steps=2 -kernel=read | tee my_results/${H}_bandwidth_read.txt   # ~50 s
+taskset -c 63 bin/pointer_chase -tune=sg2044 -steps=2              | tee my_results/${H}_latency.txt          # ~1.5 min
 
-# bandwidth (triad, read) and latency, on core 0
-taskset -c 0 bin/stream_mini   -tune=$M              > my_results/${H}_bandwidth.txt
-taskset -c 0 bin/stream_mini   -tune=$M -kernel=read > my_results/${H}_bandwidth_read.txt
-taskset -c 0 bin/pointer_chase -tune=$M              > my_results/${H}_latency.txt
+# on your computer
+cd caches-demo/1_single_core_bw_latency
+scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/1_single_core_bw_latency/my_results' .
+python3 plot/plot.py my_results            # -> my_images/
 ```
 
-```bash
-# in local
-cd caches-demo
-scp -r 'peak-2:caches-demo/1_single_core_bw_latency/my_results' 1_single_core_bw_latency/
-cd 1_single_core_bw_latency
-python3 plot/plot.py my_results     # -> my_images/
-# our reference machines for comparison: compare.md
-```
-
-## 2_multi_core_bw
+## Exercise 1: compile and run multicore STREAM on Sophgo SG2044
 
 ```bash
 cd ~/caches-demo/2_multi_core_bw
 mkdir -p bin my_results
 
-gcc -O3 $FLAGS -fopenmp src/stream_omp.c -o bin/stream_omp -lm
+# compilation with OpenMP
+gcc -O3 -march=rv64gcv -fopenmp src/stream_omp.c -o bin/stream_omp -lm
+export OMP_PLACES=cores                     # 1 thread per core
+export OMP_PROC_BIND=spread                 # distributed: threads spread over the chip
 
-export OMP_PLACES=cores
-bin/stream_omp -tune=$M -list                  # levels of the machine
+# read kernel, working set PER CORE: L1 32 KB, L2 256 KB, L3 4 MB (then DRAM), DRAM 1 GB
+# cores 1, 2, 4, 6, ... 64 (-step=2); DRAM: 1, 8, 16, ... 64 (-step=8, the slowest curve)
+bin/stream_omp -kernel=read -step=2 -ws=32      | tee my_results/${H}_multicore_distributed_L1_read.txt    # ~10 s
+bin/stream_omp -kernel=read -step=2 -ws=256     | tee my_results/${H}_multicore_distributed_L2_read.txt    # ~15 s
+bin/stream_omp -kernel=read -step=2 -ws=4096    | tee my_results/${H}_multicore_distributed_L3_read.txt    # ~1 min
+bin/stream_omp -kernel=read -step=8 -ws=1048576 | tee my_results/${H}_multicore_distributed_DRAM_read.txt  # ~2 min
 
-# one curve per level: L1 L2 L3fit L3 DRAM (list with -list)
-# options (run one combination at a time, changing the file name accordingly):
-#   pinning   OMP_PROC_BIND=close  -> compact      (file: ${H}_multicore_compact_<level>.txt)
-#             OMP_PROC_BIND=spread -> distributed  (file: ${H}_multicore_distributed_<level>.txt)
-#   kernel    triad (default)  |  -kernel=read     (read: add _read to the file name)
-# here: compact, triad
-OMP_PROC_BIND=close bin/stream_omp -tune=$M -level=L1    -step=8 > my_results/${H}_multicore_compact_L1.txt
-OMP_PROC_BIND=close bin/stream_omp -tune=$M -level=L2    -step=8 > my_results/${H}_multicore_compact_L2.txt
-OMP_PROC_BIND=close bin/stream_omp -tune=$M -level=L3fit -step=8 > my_results/${H}_multicore_compact_L3fit.txt
-OMP_PROC_BIND=close bin/stream_omp -tune=$M -level=L3    -step=8 > my_results/${H}_multicore_compact_L3.txt
-OMP_PROC_BIND=close bin/stream_omp -tune=$M -level=DRAM  -step=8 > my_results/${H}_multicore_compact_DRAM.txt
+# on your computer
+cd caches-demo/2_multi_core_bw
+scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/2_multi_core_bw/my_results' .
+python3 plot/plot.py my_results             # -> my_images/
 ```
 
-```bash
-# in local
-cd caches-demo
-scp -r 'peak-2:caches-demo/2_multi_core_bw/my_results' 2_multi_core_bw/
-cd 2_multi_core_bw
-python3 plot/plot.py my_results     # -> my_images/
-# our reference machines for comparison: compare.md
-```
-
-## 3_matmul_blocking
+## Exercise 2: restructure the loops for better cache locality on B
 
 ```bash
 cd ~/caches-demo/3_matmul_blocking
 mkdir -p bin my_results
-FLAGS="-O3 -march=rv64gcv"
 
-# baseline: matmul_naive (1-2 minutes)
-gcc $FLAGS src/harness.c src/matmul.c -lm -o bin/matmul
-bin/matmul -tune=$M -kernel=naive > my_results/${H}_naive.txt
+# baseline: matmul_naive for n = 256, 512, 1024, pinned on core 63   (~1-2 min)
+gcc -O3 -march=rv64gcv src/harness.c src/matmul.c -lm -o bin/matmul
+for n in 256 512 1024; do
+    taskset -c 63 bin/matmul -tune=sg2044 -kernel=naive -n=$n
+done | tee my_results/${H}_size_naive.txt
 
-# 1) edit matmul_opt_loop_interchange in src/matmul.c, then recompile
-gcc $FLAGS src/harness.c src/matmul.c -lm -o bin/matmul
-bin/matmul -tune=$M -kernel=loop_interchange -reps=3                   # check = OK ?
-bin/matmul -tune=$M -kernel=loop_interchange -reps=3 > my_results/${H}_interchange.txt
+# edit matmul_opt_loop_interchange in src/matmul.c, recompile and run (last column: OK)   (~5 s)
+gcc -O3 -march=rv64gcv src/harness.c src/matmul.c -lm -o bin/matmul
+for n in 256 512 1024; do
+    taskset -c 63 bin/matmul -tune=sg2044 -kernel=loop_interchange -n=$n
+done | tee my_results/${H}_size_interchange.txt
 
-# 2) edit matmul_opt_blocked in src/matmul.c, then recompile
-gcc $FLAGS src/harness.c src/matmul.c -lm -o bin/matmul
-bin/matmul -tune=$M -kernel=blocked -reps=3 > my_results/${H}_blocked.txt
-for b in 16 32 64 128 256; do bin/matmul -tune=$M -kernel=blocked -block=$b; done | tee my_results/${H}_block_sweep.txt   # block sweep
+# on your computer
+cd caches-demo/3_matmul_blocking
+scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/3_matmul_blocking/my_results' .
+python3 plot/plot_speedup.py my_results    # -> my_images/<host>/: naive vs interchange
 ```
 
-The matrix size sweep is in `3_matmul_blocking/README.md`, with the hints for the two steps.
+## Exercise 3: blocked matmul
 
 ```bash
-# in local
-cd caches-demo
-scp -r 'peak-2:caches-demo/3_matmul_blocking/my_results' 3_matmul_blocking/
-cd 3_matmul_blocking
-python3 plot/plot.py my_results     # -> my_images/   (matmul_levels_*.png: speedup)
-```
+# edit matmul_opt_blocked in src/matmul.c: 3 blocks of bs x bs doubles must fit in the cache
+# (3 * bs * bs * 8 bytes), recompile and run with bs = 256 (last column: OK)   (~5 s)
+gcc -O3 -march=rv64gcv src/harness.c src/matmul.c -lm -o bin/matmul
+for n in 256 512 1024; do
+    taskset -c 63 bin/matmul -tune=sg2044 -kernel=blocked -n=$n
+done | tee my_results/${H}_size_blocked.txt
 
-## With the scripts
+# block size sweep at n = 1024 (n multiple of bs): compare the GFLOP/s column   (~10 s)
+for b in 16 32 64 128 256; do
+    taskset -c 63 bin/matmul -tune=sg2044 -kernel=blocked -block=$b
+done | tee my_results/${H}_block_sweep.txt
 
-```bash
-cd ~/caches-demo/1_single_core_bw_latency && bash run/run.sh $M        # -> my_results/
-cd ~/caches-demo/2_multi_core_bw          && bash run/run.sh $M 8      # step 8
-
-exit                                # release the allocation
+# on your computer
+cd caches-demo/3_matmul_blocking
+scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/3_matmul_blocking/my_results' .
+python3 plot/plot_speedup.py my_results    # -> my_images/<host>/: naive, interchange, blocked
 ```

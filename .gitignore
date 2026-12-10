@@ -1,9 +1,6 @@
 bin/
 my_results/
 my_images/
-# campaign 3: solutions of the exercise, not published
+__pycache__/
+# campaign 3: solutions of the exercise, only in the matmul-solutions branch
 3_matmul_blocking/solution/
-3_matmul_blocking/solution_commands.md
-3_matmul_blocking/results_solution/
-3_matmul_blocking/results_images/
-3_matmul_blocking/compare.md

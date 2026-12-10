@@ -4,7 +4,8 @@
  * Usage:   ./matmul [-tune=M] [-n=N] [-block=BS] [-kernel=K] [-reps=R]
  *   -tune    grace | sg2044: default n and block size of the machine
  *   -n       matrix size (default: from -tune, else 512)
- *   -block   block size passed to the matmul_opt_* functions (default: from -tune, else 32)
+ *   -block   block size passed to the matmul_opt_* functions (default: from -tune, else 32);
+ *            with -kernel=blocked n must be a multiple of it
  *   -kernel  blocked:           matmul_opt_blocked in matmul.c (default)
  *            loop_interchange:  matmul_opt_loop_interchange in matmul.c
  *            naive:             matmul_naive in matmul.c, the reference with three loops
@@ -98,6 +99,10 @@ int main(int argc, char **argv)
 	int interchange = strcmp(kernel, "loop_interchange") == 0;
 	if (!naive && !interchange && strcmp(kernel, "blocked") != 0) {
 		fprintf(stderr, "unknown kernel '%s' (naive | loop_interchange | blocked)\n", kernel);
+		return 1;
+	}
+	if (!naive && !interchange && (bs <= 0 || n % bs != 0)) {
+		fprintf(stderr, "blocked: n = %d must be a multiple of the block size %d\n", n, bs);
 		return 1;
 	}
 

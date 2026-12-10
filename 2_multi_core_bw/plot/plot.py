@@ -1,10 +1,11 @@
 # Run locally, from the 2_multi_core_bw folder:
-#     python3 plot/plot.py               our reference results: results_solution/ -> results_images/
+#     python3 plot/plot.py               our results: results_solution/ -> images_solution/
 #     python3 plot/plot.py my_results    your results:       my_results/ -> my_images/
 #
 # Reads   <results>/<host>_multicore_<policy>_<level>.txt
 #         policy = compact | distributed
 # Writes  <images>/bandwidth/<host>/bandwidth_multicore_<host>.png
+#         <images>/bandwidth/crossarch/bandwidth_multicore_compare[_sg2044_grace]_<policy>.png
 #
 # One image per machine, two panels (compact, distributed), one curve per
 # working set level. Each point is the mean of the trials, the error bar
@@ -16,9 +17,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 RESULTS = sys.argv[1] if len(sys.argv) > 1 else "results_solution"
-# results_solution -> results_images, my_results -> my_images
-IMAGES = "results_images" if RESULTS == "results_solution" else RESULTS.replace("results", "images")
-DPI = 300                                          # high resolution images
+# results_solution -> images_solution, my_results -> my_images
+IMAGES = RESULTS.rstrip("/").replace("results", "images")
+DPI = int(os.environ.get("DPI", 600))              # image resolution, same in every script (DPI=... to change it)
 POLICIES = ["compact", "distributed"]
 
 # What we know about each machine
@@ -79,6 +80,7 @@ CONFIG = {
         text_offset={"L1": 5, "L2": -12, "L2full": -12, "HBM": -26},
         last_offset={"L2full": 5, "HBM": -12}),
 }
+CONFIG["mc-peak-1"] = CONFIG["mc-peak-2"]                 # mc-peak-1: same Sophgo SG2044
 
 # style of each curve: (line color, text color)
 STYLE = {"L1": ("tab:green", "tab:green"), "L2": ("gold", "darkgoldenrod"),
@@ -94,11 +96,12 @@ WHITE = dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.8)
 
 
 # order of the machines in the images, from left to right
-ORDER = ["mc-peak-2", "peak-2", "a64fx", "tau-1", "mu-2"]
+ORDER = ["mc-peak-1", "mc-peak-2", "peak-2", "a64fx", "tau-1", "mu-2"]
 
 
-# machines in the comparison images (all of them, always)
-COMPARE = ["mc-peak-2", "a64fx", "tau-1"]
+# comparison images: (machines, file tag), all the machines always
+COMPARES = [(["mc-peak-2", "a64fx", "tau-1"], "compare"),           # the three machines
+            (["mc-peak-2", "tau-1"], "compare_sg2044_grace")]       # the two of the slides
 
 
 def by_order(host):
@@ -131,6 +134,11 @@ def panel(ax, host, policy, suffix, kernel):
                             xytext=(dx, dy), ha=ha, fontsize=7, color=text_color,
                             bbox=WHITE, zorder=5)
 
+    if "threads" not in locals():                         # no run of this policy: empty panel
+        ax.set_title(f"{cfg['name']} - {kernel} - {policy}")
+        ax.text(0.5, 0.5, "no data", ha="center", va="center", color="gray",
+                transform=ax.transAxes)
+        return
     max_cores = int(threads[-1])
     per_domain = cfg["cores_per_domain"] or max_cores    # not known: one domain
     domains = max_cores // per_domain
@@ -195,7 +203,8 @@ def finish(fig, axes, kernel, filename, legend_everywhere=False):
     axes[0].set_yscale("log")
     axes[0].set_ylim(top=axes[0].get_ylim()[1] * 1.5) # room for the labels at the top
     axes[0].yaxis.set_major_formatter(plt.ScalarFormatter())
-    for ax in (axes if legend_everywhere else axes[:1]):
+    with_lines = [ax for ax in axes if ax.get_legend_handles_labels()[0]]  # skip empty panels
+    for ax in (with_lines if legend_everywhere else with_lines[:1]):
         ax.legend(fontsize=8)
     plt.tight_layout()
     os.makedirs(os.path.dirname(f"{IMAGES}/bandwidth/{filename}"), exist_ok=True)
@@ -208,9 +217,10 @@ hosts = sorted({os.path.basename(p).split("_multicore_")[0]
                 for p in glob.glob(f"{RESULTS}/*_multicore_*.txt")}, key=by_order)
 
 for suffix, kernel in [("", "triad"), ("_read", "read")]:
-    with_data = [h for h in hosts if glob.glob(f"{RESULTS}/{h}_multicore_*_*{suffix}.txt")]
-    if suffix == "":
-        with_data = hosts
+    # machines with at least one file of this kernel (triad: the files without _read)
+    with_data = [h for h in hosts
+                 if any(p.endswith("_read.txt") == (suffix == "_read")
+                        for p in glob.glob(f"{RESULTS}/{h}_multicore_*.txt"))]
 
     # one image per machine: compact | distributed
     for host in with_data:
@@ -220,15 +230,16 @@ for suffix, kernel in [("", "triad"), ("_read", "read")]:
         finish(fig, axes, kernel, f"{host}/bandwidth_multicore_{host}{suffix}.png")
 
     # one image per pinning policy: the machines side by side,
-    # only when ALL the machines of COMPARE have data (never a partial comparison)
-    if not all(h in with_data for h in COMPARE):
-        print(f"skip compare images ({kernel}): missing",
-              [h for h in COMPARE if h not in with_data])
-        continue
-    for policy in POLICIES:
-        fig, axes = plt.subplots(1, len(COMPARE), figsize=(6 * len(COMPARE), 4.5),
-                                 sharey=True, squeeze=False)
-        for ax, host in zip(axes[0], COMPARE):
-            panel(ax, host, policy, suffix, kernel)
-        finish(fig, axes[0], kernel, f"crossarch/bandwidth_multicore_compare_{policy}{suffix}.png",
-               legend_everywhere=True)
+    # only when ALL the machines of each comparison have data (never a partial comparison)
+    for compare, tag in COMPARES:
+        if not all(h in with_data for h in compare):
+            print(f"skip {tag} images ({kernel}): missing",
+                  [h for h in compare if h not in with_data])
+            continue
+        for policy in POLICIES:
+            fig, axes = plt.subplots(1, len(compare), figsize=(6 * len(compare), 4.5),
+                                     sharey=True, squeeze=False)
+            for ax, host in zip(axes[0], compare):
+                panel(ax, host, policy, suffix, kernel)
+            finish(fig, axes[0], kernel, f"crossarch/bandwidth_multicore_{tag}_{policy}{suffix}.png",
+                   legend_everywhere=True)

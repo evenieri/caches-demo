@@ -16,7 +16,8 @@
  * Hint on bs: the three blocks (A, B, C) take 3 * bs * bs * 8 bytes.
  *             Compare this with the size of L1 and L2 (lscpu | grep -i cache).
  *             Try bs = 16, 32, 64, 128, 256.
- * Hint on the edges: n is not always a multiple of bs.
+ * n is always a multiple of bs (the harness refuses the other cases), so
+ * every block is a full bs x bs block: no special case at the edges.
  */
 
 /* reference: i, j, k. Do not change this function. */
