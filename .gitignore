@@ -4,3 +4,5 @@ my_images/
 __pycache__/
 # campaign 3: local copy of the solutions (they are in src/matmul.c of the matmul-solutions branch)
 3_matmul_blocking/solution/
+# slurm logs of sbatch run.sh
+slurm-*.out
