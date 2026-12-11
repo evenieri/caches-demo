@@ -38,6 +38,8 @@ taskset -c 63 bin/pointer_chase -tune=sg2044 -steps=2              | tee my_resu
 
 # or the same as one job (instead of salloc and the commands above), from the login node:
 cd ~/caches-demo/1_single_core_bw_latency && sbatch run.sh        # log in slurm-<jobid>.out, wait with squeue -u $USER
+tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
+cat slurm-<jobid>.out                                             # when it is done
 
 # on your computer
 cd caches-demo/1_single_core_bw_latency
@@ -65,6 +67,8 @@ bin/stream_omp -kernel=read -step=8 -ws=1048576 | tee my_results/${H}_multicore_
 
 # or the same as one job (instead of salloc and the commands above), from the login node:
 cd ~/caches-demo/2_multi_core_bw && sbatch run.sh                 # log in slurm-<jobid>.out, wait with squeue -u $USER
+tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
+cat slurm-<jobid>.out                                             # when it is done
 
 # on your computer
 cd caches-demo/2_multi_core_bw
@@ -93,6 +97,8 @@ done | tee my_results/${H}_size_interchange.txt
 # or the same as one job (instead of salloc and the commands above), from the login node:
 cd ~/caches-demo/3_matmul_blocking && sbatch run.sh naive         # baseline, once; log in slurm-<jobid>.out
 cd ~/caches-demo/3_matmul_blocking && sbatch run.sh interchange   # after editing matmul_opt_loop_interchange
+tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
+cat slurm-<jobid>.out                                             # when it is done
 
 # on your computer
 cd caches-demo/3_matmul_blocking
@@ -117,6 +123,8 @@ done | tee my_results/${H}_block_sweep.txt
 
 # or the same as one job (instead of salloc and the commands above), from the login node:
 cd ~/caches-demo/3_matmul_blocking && sbatch run.sh blocked       # after editing matmul_opt_blocked (with the block size sweep)
+tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
+cat slurm-<jobid>.out                                             # when it is done
 
 # on your computer
 cd caches-demo/3_matmul_blocking
