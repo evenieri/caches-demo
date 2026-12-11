@@ -78,7 +78,7 @@ for n in 256 512 1024; do
     taskset -c 63 bin/matmul -tune=sg2044 -kernel=naive -n=$n
 done | tee my_results/${H}_size_naive.txt
 
-# edit matmul_opt_loop_interchange in src/matmul.c, recompile and run (last column: OK)   (~5 s)
+# edit matmul_opt_loop_interchange in src/matmul.c, recompile and run (last column: OK)   (~2 s)
 gcc -O3 -march=rv64gcv src/harness.c src/matmul.c -lm -o bin/matmul
 for n in 256 512 1024; do
     taskset -c 63 bin/matmul -tune=sg2044 -kernel=loop_interchange -n=$n
@@ -94,7 +94,7 @@ python3 plot/plot_speedup.py my_results    # -> my_images/<host>/: naive vs inte
 
 ```bash
 # edit matmul_opt_blocked in src/matmul.c: 3 blocks of bs x bs doubles must fit in the cache
-# (3 * bs * bs * 8 bytes), recompile and run with bs = 256 (last column: OK)   (~5 s)
+# (3 * bs * bs * 8 bytes), recompile and run with bs = 256 (last column: OK)   (~2 s)
 gcc -O3 -march=rv64gcv src/harness.c src/matmul.c -lm -o bin/matmul
 for n in 256 512 1024; do
     taskset -c 63 bin/matmul -tune=sg2044 -kernel=blocked -n=$n
