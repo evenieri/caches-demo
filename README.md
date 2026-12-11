@@ -36,6 +36,9 @@ gcc -O2                src/pointer_chase.c -o bin/pointer_chase -lm   # -O2: pla
 taskset -c 63 bin/stream_mini   -tune=sg2044 -steps=2 -kernel=read | tee my_results/${H}_bandwidth_read.txt   # ~50 s
 taskset -c 63 bin/pointer_chase -tune=sg2044 -steps=2              | tee my_results/${H}_latency.txt          # ~1.5 min
 
+# or the same as one job (instead of salloc and the commands above), from the login node:
+cd ~/caches-demo/1_single_core_bw_latency && sbatch run.sh        # log in slurm-<jobid>.out, wait with squeue -u $USER
+
 # on your computer
 cd caches-demo/1_single_core_bw_latency
 scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/1_single_core_bw_latency/my_results' .
@@ -59,6 +62,9 @@ bin/stream_omp -kernel=read -step=2 -ws=32      | tee my_results/${H}_multicore_
 bin/stream_omp -kernel=read -step=2 -ws=256     | tee my_results/${H}_multicore_distributed_L2_read.txt    # ~15 s
 bin/stream_omp -kernel=read -step=2 -ws=4096    | tee my_results/${H}_multicore_distributed_L3_read.txt    # ~1 min
 bin/stream_omp -kernel=read -step=8 -ws=1048576 | tee my_results/${H}_multicore_distributed_DRAM_read.txt  # ~2 min
+
+# or the same as one job (instead of salloc and the commands above), from the login node:
+cd ~/caches-demo/2_multi_core_bw && sbatch run.sh                 # log in slurm-<jobid>.out, wait with squeue -u $USER
 
 # on your computer
 cd caches-demo/2_multi_core_bw
@@ -84,6 +90,10 @@ for n in 256 512 1024; do
     taskset -c 63 bin/matmul -tune=sg2044 -kernel=loop_interchange -n=$n
 done | tee my_results/${H}_size_interchange.txt
 
+# or the same as one job (instead of salloc and the commands above), from the login node:
+cd ~/caches-demo/3_matmul_blocking && sbatch run.sh naive         # baseline, once; log in slurm-<jobid>.out
+cd ~/caches-demo/3_matmul_blocking && sbatch run.sh interchange   # after editing matmul_opt_loop_interchange
+
 # on your computer
 cd caches-demo/3_matmul_blocking
 scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/3_matmul_blocking/my_results' .
@@ -104,6 +114,9 @@ done | tee my_results/${H}_size_blocked.txt
 for b in 16 32 64 128 256; do
     taskset -c 63 bin/matmul -tune=sg2044 -kernel=blocked -block=$b
 done | tee my_results/${H}_block_sweep.txt
+
+# or the same as one job (instead of salloc and the commands above), from the login node:
+cd ~/caches-demo/3_matmul_blocking && sbatch run.sh blocked       # after editing matmul_opt_blocked (with the block size sweep)
 
 # on your computer
 cd caches-demo/3_matmul_blocking
