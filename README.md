@@ -11,21 +11,27 @@ python3 -m venv ~/.venv-caches-demo          # python environment for the plots 
 source ~/.venv-caches-demo/bin/activate      # again in every new terminal
 pip install numpy matplotlib
 scp -P 2223 -r caches-demo <user>@beta.dei.unibo.it:
-ssh -p 2223 <user>@beta.dei.unibo.it # ssh into login node
+ssh -p 2223 <user>@beta.dei.unibo.it         # ssh into the login node
 
-salloc -p peak -N1 --exclusive --time=02:00:00 # request a node of Sophgo SG2044
-srun --pty bash -l
-
-# on the node (keep this shell for all the exercises)
-module load gcc-14.2.0 # load gcc compiler
-H=$(hostname -s) # mc-peak-1 | mc-peak-2
-echo $H
+# on the login node: every run is a Slurm job on a Sophgo SG2044 node (mc-peak-1 | mc-peak-2)
+cd ~/caches-demo/0_hello_world
+cat run.sh                                   # job script: #SBATCH options, compile and run src/hello.c, node info
+sbatch run.sh                                # submit the job, prints the <jobid>
+squeue -u $USER                              # job state: PD pending, R running, gone when done
+cat slurm-<jobid>.out                        # Hello world from mc-peak-1, then cores, caches, NUMA, memory
 ```
 
 ## Exercise 0: compile and run STREAM and pointer chase on Sophgo SG2044
 
 ```bash
-cd ~/caches-demo/1_single_core_bw_latency
+# on the login node: submit run.sh (one job on mc-peak-1 | mc-peak-2)
+cd ~/caches-demo/1_single_core_bw_latency && sbatch run.sh        # log in slurm-<jobid>.out, wait with squeue -u $USER
+tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
+cat slurm-<jobid>.out                                             # when it is done
+
+# what run.sh executes on the node
+module load gcc-14.2.0
+H=$(hostname -s)                            # mc-peak-1 | mc-peak-2, prefix of the result files
 mkdir -p bin my_results
 
 # compilation of STREAM and pointer chase
@@ -36,11 +42,6 @@ gcc -O2                src/pointer_chase.c -o bin/pointer_chase -lm   # -O2: pla
 taskset -c 63 bin/stream_mini   -tune=sg2044 -steps=2 -kernel=read | tee my_results/${H}_bandwidth_read.txt   # ~50 s
 taskset -c 63 bin/pointer_chase -tune=sg2044 -steps=2              | tee my_results/${H}_latency.txt          # ~1.5 min
 
-# or the same as one job (instead of salloc and the commands above), from the login node:
-cd ~/caches-demo/1_single_core_bw_latency && sbatch run.sh        # log in slurm-<jobid>.out, wait with squeue -u $USER
-tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
-cat slurm-<jobid>.out                                             # when it is done
-
 # on your computer
 cd caches-demo/1_single_core_bw_latency
 scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/1_single_core_bw_latency/my_results' .
@@ -50,7 +51,14 @@ python3 plot/plot.py my_results            # -> my_images/
 ## Exercise 1: compile and run multicore STREAM on Sophgo SG2044
 
 ```bash
-cd ~/caches-demo/2_multi_core_bw
+# on the login node: submit run.sh (one job on mc-peak-1 | mc-peak-2)
+cd ~/caches-demo/2_multi_core_bw && sbatch run.sh                 # log in slurm-<jobid>.out, wait with squeue -u $USER
+tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
+cat slurm-<jobid>.out                                             # when it is done
+
+# what run.sh executes on the node
+module load gcc-14.2.0
+H=$(hostname -s)
 mkdir -p bin my_results
 
 # compilation with OpenMP
@@ -65,11 +73,6 @@ bin/stream_omp -kernel=read -step=2 -ws=256     | tee my_results/${H}_multicore_
 bin/stream_omp -kernel=read -step=2 -ws=4096    | tee my_results/${H}_multicore_distributed_L3_read.txt    # ~1 min
 bin/stream_omp -kernel=read -step=8 -ws=1048576 | tee my_results/${H}_multicore_distributed_DRAM_read.txt  # ~2 min
 
-# or the same as one job (instead of salloc and the commands above), from the login node:
-cd ~/caches-demo/2_multi_core_bw && sbatch run.sh                 # log in slurm-<jobid>.out, wait with squeue -u $USER
-tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
-cat slurm-<jobid>.out                                             # when it is done
-
 # on your computer
 cd caches-demo/2_multi_core_bw
 scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/2_multi_core_bw/my_results' .
@@ -79,26 +82,27 @@ python3 plot/plot.py my_results             # -> my_images/
 ## Exercise 2: restructure the loops for better cache locality on B
 
 ```bash
-cd ~/caches-demo/3_matmul_blocking
+# on the login node: submit run.sh (one job on mc-peak-1 | mc-peak-2)
+cd ~/caches-demo/3_matmul_blocking && sbatch run.sh naive         # baseline, once; log in slurm-<jobid>.out
+cd ~/caches-demo/3_matmul_blocking && sbatch run.sh interchange   # after editing matmul_opt_loop_interchange
+tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
+cat slurm-<jobid>.out                                             # when it is done
+
+# what run.sh naive | interchange executes on the node
+module load gcc-14.2.0
+H=$(hostname -s)
 mkdir -p bin my_results
 
-# baseline: matmul_naive for n = 256, 512, 1024, pinned on core 63   (~1-2 min)
+# naive: baseline matmul_naive for n = 256, 512, 1024, pinned on core 63   (~1-2 min)
 gcc -O3 -march=rv64gcv src/harness.c src/matmul.c -lm -o bin/matmul
 for n in 256 512 1024; do
     taskset -c 63 bin/matmul -tune=sg2044 -kernel=naive -n=$n
 done | tee my_results/${H}_size_naive.txt
 
-# edit matmul_opt_loop_interchange in src/matmul.c, recompile and run (last column: OK)   (~2 s)
-gcc -O3 -march=rv64gcv src/harness.c src/matmul.c -lm -o bin/matmul
+# interchange: after editing matmul_opt_loop_interchange in src/matmul.c (last column: OK)   (~2 s)
 for n in 256 512 1024; do
     taskset -c 63 bin/matmul -tune=sg2044 -kernel=loop_interchange -n=$n
 done | tee my_results/${H}_size_interchange.txt
-
-# or the same as one job (instead of salloc and the commands above), from the login node:
-cd ~/caches-demo/3_matmul_blocking && sbatch run.sh naive         # baseline, once; log in slurm-<jobid>.out
-cd ~/caches-demo/3_matmul_blocking && sbatch run.sh interchange   # after editing matmul_opt_loop_interchange
-tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
-cat slurm-<jobid>.out                                             # when it is done
 
 # on your computer
 cd caches-demo/3_matmul_blocking
@@ -109,8 +113,14 @@ python3 plot/plot_speedup.py my_results    # -> my_images/<host>/: naive vs inte
 ## Exercise 3: blocked matmul
 
 ```bash
-# edit matmul_opt_blocked in src/matmul.c: 3 blocks of bs x bs doubles must fit in the cache
-# (3 * bs * bs * 8 bytes), recompile and run with bs = 256 (last column: OK)   (~2 s)
+# on the login node: submit run.sh (one job on mc-peak-1 | mc-peak-2)
+cd ~/caches-demo/3_matmul_blocking && sbatch run.sh blocked       # after editing matmul_opt_blocked (with the block size sweep)
+tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
+cat slurm-<jobid>.out                                             # when it is done
+
+# what run.sh blocked executes on the node
+# after editing matmul_opt_blocked in src/matmul.c: 3 blocks of bs x bs doubles must fit in the cache
+# (3 * bs * bs * 8 bytes), default bs = 256 with -tune=sg2044 (last column: OK)   (~2 s)
 gcc -O3 -march=rv64gcv src/harness.c src/matmul.c -lm -o bin/matmul
 for n in 256 512 1024; do
     taskset -c 63 bin/matmul -tune=sg2044 -kernel=blocked -n=$n
@@ -120,11 +130,6 @@ done | tee my_results/${H}_size_blocked.txt
 for b in 16 32 64 128 256; do
     taskset -c 63 bin/matmul -tune=sg2044 -kernel=blocked -block=$b
 done | tee my_results/${H}_block_sweep.txt
-
-# or the same as one job (instead of salloc and the commands above), from the login node:
-cd ~/caches-demo/3_matmul_blocking && sbatch run.sh blocked       # after editing matmul_opt_blocked (with the block size sweep)
-tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
-cat slurm-<jobid>.out                                             # when it is done
 
 # on your computer
 cd caches-demo/3_matmul_blocking
