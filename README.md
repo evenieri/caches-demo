@@ -66,10 +66,11 @@ gcc -O3 -march=rv64gcv -fopenmp src/stream_omp.c -o bin/stream_omp -lm
 export OMP_PLACES=cores                     # 1 thread per core
 export OMP_PROC_BIND=spread                 # distributed: threads spread over the chip
 
-# read kernel, working set PER CORE: L1 32 KB, L2 256 KB, L3 4 MB (then DRAM), DRAM 1 GB
+# read kernel, working set PER CORE: L1 32 KB, L2 256 KB, L3 768 KB (fits), L3 4 MB (then DRAM), DRAM 1 GB
 # cores 1, 2, 4, 6, ... 64 (-step=2); DRAM: 1, 8, 16, ... 64 (-step=8, the slowest curve)
 bin/stream_omp -kernel=read -step=2 -ws=32      | tee my_results/${H}_multicore_distributed_L1_read.txt    # ~10 s
 bin/stream_omp -kernel=read -step=2 -ws=256     | tee my_results/${H}_multicore_distributed_L2_read.txt    # ~15 s
+bin/stream_omp -kernel=read -step=2 -ws=768     | tee my_results/${H}_multicore_distributed_L3fit_read.txt # ~30 s
 bin/stream_omp -kernel=read -step=2 -ws=4096    | tee my_results/${H}_multicore_distributed_L3_read.txt    # ~1 min
 bin/stream_omp -kernel=read -step=8 -ws=1048576 | tee my_results/${H}_multicore_distributed_DRAM_read.txt  # ~2 min
 

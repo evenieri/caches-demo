@@ -14,5 +14,6 @@ export OMP_PROC_BIND=spread
 
 bin/stream_omp -kernel=read -step=2 -ws=32      | tee my_results/${H}_multicore_distributed_L1_read.txt
 bin/stream_omp -kernel=read -step=2 -ws=256     | tee my_results/${H}_multicore_distributed_L2_read.txt
+bin/stream_omp -kernel=read -step=2 -ws=768     | tee my_results/${H}_multicore_distributed_L3fit_read.txt
 bin/stream_omp -kernel=read -step=2 -ws=4096    | tee my_results/${H}_multicore_distributed_L3_read.txt
 bin/stream_omp -kernel=read -step=8 -ws=1048576 | tee my_results/${H}_multicore_distributed_DRAM_read.txt
