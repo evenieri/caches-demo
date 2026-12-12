@@ -18,7 +18,7 @@ cd ~/caches-demo/0_hello_world
 cat run.sh                                   # job script: #SBATCH options, compile and run src/hello.c, node info
 sbatch run.sh                                # submit the job, prints the <jobid>
 squeue -u $USER                              # job state: PD pending, R running, gone when done
-cat slurm-<jobid>.out                        # Hello world from mc-peak-1, then cores, caches, NUMA, memory
+cat slurm-<jobid>.out                        # Hello world from mc-peak-1, then ISA, cores, caches, topology, memory
 ```
 
 ## Exercise 0: compile and run STREAM and pointer chase on Sophgo SG2044
