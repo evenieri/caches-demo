@@ -52,7 +52,8 @@ python3 plot/plot.py my_results            # -> my_images/
 
 ```bash
 # on the login node: submit run.sh (one job on mc-peak-1 | mc-peak-2)
-cd ~/caches-demo/2_multi_core_bw && sbatch run.sh                 # log in slurm-<jobid>.out, wait with squeue -u $USER
+cd ~/caches-demo/2_multi_core_bw && sbatch run.sh                 # distributed pinning; log in slurm-<jobid>.out, wait with squeue -u $USER
+cd ~/caches-demo/2_multi_core_bw && sbatch run.sh compact         # optional: compact pinning, same runs (~5 min)
 tail -f slurm-<jobid>.out                                         # while it runs: output and errors (gcc, run), Ctrl-C to stop
 cat slurm-<jobid>.out                                             # when it is done
 
@@ -64,10 +65,11 @@ mkdir -p bin my_results
 # compilation with OpenMP
 gcc -O3 -march=rv64gcv -fopenmp src/stream_omp.c -o bin/stream_omp -lm
 export OMP_PLACES=cores                     # 1 thread per core
-export OMP_PROC_BIND=spread                 # distributed: threads spread over the chip
+export OMP_PROC_BIND=spread                 # distributed: threads spread over the chip (compact: close, neighbouring cores)
 
 # read kernel, working set PER CORE: L1 32 KB, L2 256 KB, L3 768 KB (fits), L3 4 MB (then DRAM), DRAM 1 GB
 # cores 1, 2, 4, 6, ... 64 (-step=2); DRAM: 1, 8, 16, ... 64 (-step=8, the slowest curve)
+# (compact: same runs, files ${H}_multicore_compact_*)
 bin/stream_omp -kernel=read -step=2 -ws=32      | tee my_results/${H}_multicore_distributed_L1_read.txt    # ~10 s
 bin/stream_omp -kernel=read -step=2 -ws=256     | tee my_results/${H}_multicore_distributed_L2_read.txt    # ~15 s
 bin/stream_omp -kernel=read -step=2 -ws=768     | tee my_results/${H}_multicore_distributed_L3fit_read.txt # ~30 s
@@ -77,7 +79,7 @@ bin/stream_omp -kernel=read -step=8 -ws=1048576 | tee my_results/${H}_multicore_
 # on your computer
 cd caches-demo/2_multi_core_bw
 scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/2_multi_core_bw/my_results' .
-python3 plot/plot.py my_results             # -> my_images/
+python3 plot/plot.py my_results             # -> my_images/ (compact panel empty without sbatch run.sh compact)
 ```
 
 ## Exercise 2: restructure the loops for better cache locality on B
