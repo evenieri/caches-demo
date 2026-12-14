@@ -10,8 +10,8 @@ cd && git clone https://github.com/evenieri/caches-demo
 python3 -m venv ~/.venv-caches-demo          # python environment for the plots (outside the repo)
 source ~/.venv-caches-demo/bin/activate      # again in every new terminal
 pip install numpy matplotlib
-scp -P 2223 -r caches-demo <user>@beta.dei.unibo.it:
-ssh -p 2223 <user>@beta.dei.unibo.it         # ssh into the login node
+scp -P 2223 -r caches-demo <user>@delta.dei.unibo.it:
+ssh -p 2223 <user>@delta.dei.unibo.it         # ssh into the login node
 
 # on the login node: every run is a Slurm job on a Sophgo SG2044 node (mc-peak-1 | mc-peak-2)
 cd ~/caches-demo/0_hello_world
@@ -44,7 +44,7 @@ taskset -c 63 bin/pointer_chase -tune=sg2044 -steps=2              | tee my_resu
 
 # on your computer
 cd caches-demo/1_single_core_bw_latency
-scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/1_single_core_bw_latency/my_results' .
+scp -P 2223 -r '<user>@delta.dei.unibo.it:caches-demo/1_single_core_bw_latency/my_results' .
 python3 plot/plot.py my_results            # -> my_images/
 ```
 
@@ -78,7 +78,7 @@ bin/stream_omp -kernel=read -step=8 -ws=1048576 | tee my_results/${H}_multicore_
 
 # on your computer
 cd caches-demo/2_multi_core_bw
-scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/2_multi_core_bw/my_results' .
+scp -P 2223 -r '<user>@delta.dei.unibo.it:caches-demo/2_multi_core_bw/my_results' .
 python3 plot/plot.py my_results             # -> my_images/ (compact panel empty without sbatch run.sh compact)
 ```
 
@@ -109,7 +109,7 @@ done | tee my_results/${H}_size_interchange.txt
 
 # on your computer
 cd caches-demo/3_matmul_blocking
-scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/3_matmul_blocking/my_results' .
+scp -P 2223 -r '<user>@delta.dei.unibo.it:caches-demo/3_matmul_blocking/my_results' .
 python3 plot/plot_speedup.py my_results    # -> my_images/<host>/: naive vs interchange
 ```
 
@@ -136,6 +136,6 @@ done | tee my_results/${H}_block_sweep.txt
 
 # on your computer
 cd caches-demo/3_matmul_blocking
-scp -P 2223 -r '<user>@beta.dei.unibo.it:caches-demo/3_matmul_blocking/my_results' .
+scp -P 2223 -r '<user>@delta.dei.unibo.it:caches-demo/3_matmul_blocking/my_results' .
 python3 plot/plot_speedup.py my_results    # -> my_images/<host>/: naive, interchange, blocked
 ```
