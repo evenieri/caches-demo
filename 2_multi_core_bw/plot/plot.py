@@ -113,7 +113,7 @@ def panel(ax, host, policy, suffix, kernel):
     cfg = CONFIG[host]
     for level, label in cfg["levels"].items():
         path = f"{RESULTS}/{host}_multicore_{policy}_{level}{suffix}.txt"
-        if not os.path.exists(path):
+        if not os.path.exists(path) or os.path.getsize(path) == 0:   # missing or empty (job cut)
             continue
         color, text_color = STYLE[level]
         threads, mean, std = np.loadtxt(path, unpack=True)
